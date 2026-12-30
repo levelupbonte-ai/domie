@@ -946,7 +946,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input 
                     type="text" 
                     readOnly 
-                    value={user ? 'Google OAuth (Firebase Auth)' : 'Session Locale Active'} 
+                    value={user ? (lang === 'fr' ? 'E-mail & Mot de passe' : 'Email & Password') : (lang === 'fr' ? 'Session locale active' : 'Active local session')} 
                     className="w-full bg-white/5 border border-white/10 rounded-xl text-white text-sm px-3.5 py-2.5 outline-none font-medium"
                   />
                 </div>

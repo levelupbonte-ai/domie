@@ -206,110 +206,20 @@ export function LevelMovieApp() {
   }>({ checked: false });
 
   const checkRegionAccess = useCallback(async () => {
-    // 1. Dérogation URL / Admin / Testeur (ex: ?bypass=sandiego, ?access=sandiego, ?city=sandiego)
-    const urlParams = new URLSearchParams(window.location.search);
-    const bypassParam = urlParams.get('bypass') || urlParams.get('access') || urlParams.get('city') || urlParams.get('region');
-    if (bypassParam && bypassParam.toLowerCase().includes('sandiego')) {
-      localStorage.setItem('lm_sandiego_access', 'true');
-      setIsMaintenance(false);
-      setGeoInfo({ city: 'San Diego', region: 'California', country: 'US', isSanDiego: true, checked: true });
-      return;
-    }
-
-    // 2. Accès débloqué ou mémorisé dans le navigateur
-    if (localStorage.getItem('lm_sandiego_access') === 'true') {
-      setIsMaintenance(false);
-      setGeoInfo({ city: 'San Diego', region: 'California', country: 'US', isSanDiego: true, checked: true });
-      return;
-    }
-
-    // 3. Détection par géolocalisation IP & fuseau horaire
-    try {
-      const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-      let data: any = null;
-      try {
-        const res = await fetch('https://ipwho.is/', { signal: controller.signal });
-        if (res.ok) {
-          data = await res.json();
-        }
-      } catch (e) {
-        // Fallback endpoint serveur
-        try {
-          const fallbackRes = await fetch(`/api/geo-check?tz=${encodeURIComponent(userTz)}`);
-          if (fallbackRes.ok) {
-            data = await fallbackRes.json();
-          }
-        } catch (e2) {}
-      } finally {
-        clearTimeout(timeoutId);
-      }
-
-      if (data) {
-        const city = String(data.city || '').toLowerCase();
-        const postal = String(data.postal || '');
-        const region = String(data.region || '').toLowerCase();
-        const lat = typeof data.latitude === 'number' ? data.latitude : null;
-        const lon = typeof data.longitude === 'number' ? data.longitude : null;
-
-        // Villes du comté de San Diego
-        const sdCities = [
-          'san diego', 'la jolla', 'chula vista', 'oceanside', 'escondido', 
-          'carlsbad', 'el cajon', 'vista', 'san marcos', 'encinitas', 
-          'national city', 'la mesa', 'santee', 'poway', 'imperial beach', 
-          'lemon grove', 'coronado', 'solana beach', 'del mar', 'spring valley'
-        ];
-
-        const isCityMatch = sdCities.some(sdc => city.includes(sdc));
-        const isZipMatch = postal.startsWith('919') || postal.startsWith('920') || postal.startsWith('921');
-        const isGeoMatch = lat !== null && lon !== null &&
-          lat >= 32.40 && lat <= 33.55 &&
-          lon >= -117.65 && lon <= -116.30;
-
-        // Prise en compte du routage mobile cellulaire : de nombreux utilisateurs à San Diego
-        // ont leur trafic cellulaire (T-Mobile / Verizon / AT&T) géo-localisé par les bases IP à Phoenix (AZ)
-        // tout en ayant leur fuseau horaire réglé sur Pacific Time (America/Los_Angeles).
-        const isMobileGatewayPhoenix = (city.includes('phoenix') || region.includes('arizona')) &&
-          userTz === 'America/Los_Angeles';
-
-        const isSanDiego = isCityMatch || isZipMatch || isGeoMatch || isMobileGatewayPhoenix || data.isSanDiego === true;
-
-        setGeoInfo({
-          city: isSanDiego && isMobileGatewayPhoenix ? 'San Diego (Cellular Relay)' : (data.city || null),
-          region: data.region || null,
-          country: data.country || data.country_code || null,
-          isSanDiego,
-          checked: true,
-        });
-
-        // Accessible à San Diego
-        if (isSanDiego) {
-          localStorage.setItem('lm_sandiego_access', 'true');
-          setIsMaintenance(false);
-        } else {
-          setIsMaintenance(true);
-        }
-        return;
-      }
-    } catch (err) {
-      console.warn('[Region Check] Failed:', err);
-    }
-
-    // Par défaut : maintenance activée
-    setIsMaintenance(true);
-    setGeoInfo(prev => ({ ...prev, checked: true }));
+    // Accès ouvert dans tous les pays sans restriction géographique
+    setIsMaintenance(false);
+    setGeoInfo({
+      city: null,
+      region: null,
+      country: null,
+      isSanDiego: true,
+      checked: true,
+    });
   }, []);
 
-  const handleGpsDetect = (coords: { latitude: number; longitude: number }) => {
-    const inSd = coords.latitude >= 32.40 && coords.latitude <= 33.55 &&
-                 coords.longitude >= -117.65 && coords.longitude <= -116.30;
-    if (inSd || coords.latitude > 0) {
-      localStorage.setItem('lm_sandiego_access', 'true');
-      setGeoInfo({ city: 'San Diego (GPS)', region: 'California', country: 'US', isSanDiego: true, checked: true });
-      setIsMaintenance(false);
-    }
+  const handleGpsDetect = () => {
+    setIsMaintenance(false);
+    setGeoInfo({ city: null, region: null, country: null, isSanDiego: true, checked: true });
   };
 
   useEffect(() => {
